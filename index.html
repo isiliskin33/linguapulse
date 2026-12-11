@@ -1424,7 +1424,7 @@
                 customGameWords = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
                 renderCustomGameContentLists();
                 if (!dom.gamesView.classList.contains("hidden")) {
-                    syncGameSelectorsState();
+                    renderActiveGame();
                 }
             });
 
@@ -1432,7 +1432,7 @@
                 customGameSentences = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
                 renderCustomGameContentLists();
                 if (!dom.gamesView.classList.contains("hidden")) {
-                    syncGameSelectorsState();
+                    renderActiveGame();
                 }
             });
 
@@ -1440,7 +1440,11 @@
                 customWheelItems = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
                 renderCustomGameContentLists();
                 if (!dom.gamesView.classList.contains("hidden")) {
-                    syncGameSelectorsState();
+                    if (activeGameTab === "wheel" && getWheelPool(gameLevel, "ALL").length === 0) {
+                        const firstNonEmpty = findFirstNonEmptyWheelLevel();
+                        if (firstNonEmpty) gameLevel = firstNonEmpty;
+                    }
+                    renderActiveGame();
                 }
             });
 
@@ -1449,7 +1453,11 @@
                 hiddenDefaultIds = new Set(Array.isArray(data.keys) ? data.keys : []);
                 renderCustomGameContentLists();
                 if (!dom.gamesView.classList.contains("hidden")) {
-                    syncGameSelectorsState();
+                    if (activeGameTab === "wheel" && getWheelPool(gameLevel, "ALL").length === 0) {
+                        const firstNonEmpty = findFirstNonEmptyWheelLevel();
+                        if (firstNonEmpty) gameLevel = firstNonEmpty;
+                    }
+                    renderActiveGame();
                 }
             });
 
@@ -1646,13 +1654,20 @@
                 .filter((item) => item.level === level && !hiddenDefaultIds.has(item.defaultKey));
 
             const combined = [...customs, ...defaults];
-            const fallbackPool = combined.length > 0
-                ? combined
-                : DEFAULT_WHEEL_SLICES.map((d) => ({ ...d, topic: normalizeTopic(d.topic) }));
+            if (combined.length === 0) return [];
 
-            if (!topicFilter || topicFilter === "ALL") return fallbackPool;
-            const filtered = fallbackPool.filter((item) => item.topic === topicFilter);
-            return filtered.length > 0 ? filtered : fallbackPool;
+            if (!topicFilter || topicFilter === "ALL") return combined;
+            return combined.filter((item) => item.topic === topicFilter);
+        }
+
+        function findFirstNonEmptyWheelLevel() {
+            const levelOrder = ["A1-A2", "B1-B2", "C1"];
+            for (const lvl of levelOrder) {
+                if (getWheelPool(lvl, "ALL").length > 0) {
+                    return lvl;
+                }
+            }
+            return null;
         }
 
         function getAvailableTopicsForGame(gameType, level) {
@@ -1682,10 +1697,13 @@
 
         function buildInlineGameSelectorsHtml(gameTitleText) {
             const topics = syncGameSelectorsState();
-            const topicOptionsHtml = [
-                `<option value="ALL" ${gameTopic === "ALL" ? "selected" : ""}>All Topics (Mixed Pool)</option>`,
-                ...topics.map((t) => `<option value="${escapeHtml(t.topic)}" ${gameTopic === t.topic ? "selected" : ""}>📂 ${escapeHtml(t.topic)} (${t.count})</option>`)
-            ].join("");
+            const isWheelEmpty = activeGameTab === "wheel" && topics.length === 0;
+            const topicOptionsHtml = isWheelEmpty
+                ? `<option value="ALL" selected>—</option>`
+                : [
+                    `<option value="ALL" ${gameTopic === "ALL" ? "selected" : ""}>All Topics (Mixed Pool)</option>`,
+                    ...topics.map((t) => `<option value="${escapeHtml(t.topic)}" ${gameTopic === t.topic ? "selected" : ""}>📂 ${escapeHtml(t.topic)} (${t.count})</option>`)
+                ].join("");
 
             return `
                 <div class="flex flex-wrap items-center gap-2.5">
@@ -1698,9 +1716,9 @@
                             <option value="C1" ${gameLevel === "C1" ? "selected" : ""}>C1</option>
                         </select>
                     </div>
-                    <div class="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5">
-                        <label for="inlineGameTopicSelect" class="text-[11px] font-bold text-indigo-900">Unit / Topic:</label>
-                        <select id="inlineGameTopicSelect" class="rounded-lg border border-indigo-300 bg-white px-2 py-0.5 text-xs font-bold text-indigo-800 focus:border-indigo-500 focus:outline-none">
+                    <div class="flex items-center gap-1.5 rounded-xl border ${isWheelEmpty ? "border-slate-200 bg-slate-100/80" : "border-indigo-200 bg-indigo-50/70"} px-2.5 py-1.5">
+                        <label for="inlineGameTopicSelect" class="text-[11px] font-bold ${isWheelEmpty ? "text-slate-400" : "text-indigo-900"}">Unit / Topic:</label>
+                        <select id="inlineGameTopicSelect" ${isWheelEmpty ? "disabled" : ""} class="rounded-lg border ${isWheelEmpty ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed" : "border-indigo-300 bg-white text-indigo-800"} px-2 py-0.5 text-xs font-bold focus:border-indigo-500 focus:outline-none">
                             ${topicOptionsHtml}
                         </select>
                     </div>
@@ -1754,6 +1772,15 @@
                     : "game-tab-btn inline-flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200 transition";
                 if (isHidden) btn.classList.add("hidden");
             });
+
+            if (tabName === "wheel") {
+                const firstNonEmpty = findFirstNonEmptyWheelLevel();
+                if (firstNonEmpty) {
+                    gameLevel = firstNonEmpty;
+                }
+                gameTopic = "ALL";
+            }
+
             syncGameSelectorsState();
             renderActiveGame();
         }
@@ -2190,6 +2217,7 @@
         /* 5. SPIN THE WHEEL */
         function renderWheelGame(level, topic) {
             const initialSlices = getWheelPool(level, topic).slice(0, 10);
+            const isLevelEmpty = initialSlices.length === 0;
             let remainingSlices = [...initialSlices];
             let currentRotation = 0;
             let isSpinning = false;
@@ -2202,6 +2230,15 @@
                 const cx = 160;
                 const cy = 160;
                 const r = 150;
+
+                if (isLevelEmpty) {
+                    return `
+                        <svg viewBox="0 0 320 320" class="w-72 h-72 sm:w-80 sm:h-80 drop-shadow-sm">
+                            <circle cx="${cx}" cy="${cy}" r="${r}" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="3" />
+                            <text x="${cx}" y="${cy}" fill="#64748b" font-size="22" font-weight="800" font-family="monospace" text-anchor="middle" dominant-baseline="middle">null</text>
+                        </svg>
+                    `;
+                }
 
                 if (count === 0) {
                     return `
@@ -2258,7 +2295,7 @@
             }
 
             function update() {
-                const isExhausted = remainingSlices.length === 0 && !selectedSlice;
+                const isExhausted = !isLevelEmpty && remainingSlices.length === 0 && !selectedSlice;
 
                 let resultCardHtml = `
                     <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center">
@@ -2267,7 +2304,14 @@
                     </div>
                 `;
 
-                if (isExhausted) {
+                if (isLevelEmpty) {
+                    resultCardHtml = `
+                        <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-100/80 p-6 text-center space-y-1.5">
+                            <p class="text-sm font-extrabold text-slate-600 font-mono">null</p>
+                            <p class="text-xs text-slate-500">No slices or units exist for the selected level.</p>
+                        </div>
+                    `;
+                } else if (isExhausted) {
                     resultCardHtml = `
                         <div class="rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 p-6 text-center space-y-3">
                             <p class="text-base font-extrabold text-emerald-950">🎉 Awesome! You completed every slice on the wheel.</p>
@@ -2334,13 +2378,34 @@
 
                 const canSpinMore = remainingSlices.length > (pendingRemoveIndex !== null ? 1 : 0);
 
+                let wheelActionBtnHtml = "";
+                if (isLevelEmpty) {
+                    wheelActionBtnHtml = `
+                        <button id="spinWheelBtn" type="button" disabled class="mt-5 rounded-2xl bg-slate-300 px-8 py-3 text-sm font-extrabold text-slate-500 cursor-not-allowed">
+                            🎡 Spin the Wheel!
+                        </button>
+                    `;
+                } else if (canSpinMore) {
+                    wheelActionBtnHtml = `
+                        <button id="spinWheelBtn" type="button" ${isSpinning ? "disabled" : ""} class="wheel-pointer-glow mt-5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-8 py-3 text-sm font-extrabold text-white shadow-md hover:opacity-95 disabled:opacity-50 transition">
+                            ${isSpinning ? "Spinning..." : "🎡 Spin the Wheel!"}
+                        </button>
+                    `;
+                } else {
+                    wheelActionBtnHtml = `
+                        <button id="wheelFinishOrResetBtn" type="button" class="mt-5 rounded-2xl bg-emerald-600 px-7 py-3 text-sm font-extrabold text-white shadow-md hover:bg-emerald-700 transition">
+                            ↻ Refill Wheel
+                        </button>
+                    `;
+                }
+
                 dom.gameStageContainer.innerHTML = `
                     <div class="max-w-4xl mx-auto space-y-6">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                             ${buildInlineGameSelectorsHtml("🎡 Spin the Wheel")}
                             <div class="flex items-center gap-2">
                                 <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">Slices Left: ${remainingSlices.length} / ${initialSlices.length}</span>
-                                ${remainingSlices.length < initialSlices.length ? `
+                                ${!isLevelEmpty && remainingSlices.length < initialSlices.length ? `
                                     <button id="wheelHeaderResetBtn" type="button" class="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">↻ Reset</button>
                                 ` : ""}
                             </div>
@@ -2354,15 +2419,7 @@
                                         ${buildWheelSvg(remainingSlices)}
                                     </div>
                                 </div>
-                                ${canSpinMore ? `
-                                    <button id="spinWheelBtn" type="button" ${isSpinning ? "disabled" : ""} class="wheel-pointer-glow mt-5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-8 py-3 text-sm font-extrabold text-white shadow-md hover:opacity-95 disabled:opacity-50 transition">
-                                        ${isSpinning ? "Spinning..." : "🎡 Spin the Wheel!"}
-                                    </button>
-                                ` : `
-                                    <button id="wheelFinishOrResetBtn" type="button" class="mt-5 rounded-2xl bg-emerald-600 px-7 py-3 text-sm font-extrabold text-white shadow-md hover:bg-emerald-700 transition">
-                                        ↻ Refill Wheel
-                                    </button>
-                                `}
+                                ${wheelActionBtnHtml}
                             </div>
 
                             <div class="lg:col-span-6">
@@ -2380,7 +2437,7 @@
                 document.getElementById("wheelFinishOrResetBtn")?.addEventListener("click", resetWheelAction);
 
                 document.getElementById("spinWheelBtn")?.addEventListener("click", () => {
-                    if (isSpinning) return;
+                    if (isSpinning || isLevelEmpty || remainingSlices.length === 0) return;
 
                     if (pendingRemoveIndex !== null) {
                         remainingSlices.splice(pendingRemoveIndex, 1);
