@@ -100,7 +100,7 @@
                     </p>
                 </div>
 
-                <div class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div id="homeCardsGrid" class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <button id="homeGoWatchBtn" type="button" class="group flex flex-col justify-between rounded-2xl bg-white p-5 text-left text-slate-900 shadow-md hover:-translate-y-0.5 hover:shadow-xl transition">
                         <div>
                             <div class="flex items-center justify-between">
@@ -117,10 +117,10 @@
                         <div>
                             <div class="flex items-center justify-between">
                                 <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-xl">🎮</span>
-                                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">5 Games</span>
+                                <span id="homeStatsGamesBadge" class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">5 Games</span>
                             </div>
                             <h2 class="mt-4 text-lg font-extrabold text-slate-900 group-hover:text-emerald-600 transition">English Games</h2>
-                            <p class="mt-1 text-xs text-slate-500 leading-relaxed">Hangman, Memory Cards, Sentence Builder, Speed Match, and Spin the Wheel.</p>
+                            <p id="homeStatsGamesDesc" class="mt-1 text-xs text-slate-500 leading-relaxed">Hangman, Memory Cards, Sentence Builder, Speed Match, and Spin the Wheel.</p>
                         </div>
                         <span class="mt-4 inline-flex items-center gap-1 text-xs font-bold text-emerald-600">Start Playing →</span>
                     </button>
@@ -262,7 +262,7 @@
                 </div>
 
                 <!-- Game Tabs -->
-                <div class="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                <div id="studentGameTabsContainer" class="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     <button type="button" data-game-tab="hangman" class="game-tab-btn inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition">
                         <span>🔤 Hangman</span>
                     </button>
@@ -443,6 +443,18 @@
 
                 <!-- 2. SUB-TAB: GAME & WHEEL CONTENT MANAGEMENT -->
                 <div id="teacherGamesSubView" class="hidden space-y-5">
+                    <!-- Individual Game Visibility Controls (On / Off Switches) -->
+                    <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div>
+                                <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Student Game Visibility (Show / Hide Games)</h2>
+                                <p class="text-xs text-slate-500">Toggle each game individually to show or hide it on the student screen and home page</p>
+                            </div>
+                            <span id="visibleGamesCountBadge" class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">5 / 5 Active</span>
+                        </div>
+                        <div id="gameVisibilitySwitchesGrid" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5"></div>
+                    </div>
+
                     <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
@@ -693,6 +705,7 @@
         const gameSentencesCol = collection(db, "gameSentences");
         const wheelItemsCol = collection(db, "wheelItems");
         const hiddenDefaultsDocRef = doc(db, "gameSettings", "hiddenDefaults");
+        const gameVisibilityDocRef = doc(db, "gameSettings", "gameVisibility");
 
         const DEFAULT_CORRECT_FEEDBACK = "Congratulations! You selected the correct answer.";
         const DEFAULT_WRONG_FEEDBACK = "That option is incorrect; please review the context in the video and check the other choices.";
@@ -831,9 +844,19 @@
         const GAME_LABELS = {
             hangman: { icon: "🔤", name: "Hangman" },
             memory: { icon: "🃏", name: "Memory Cards" },
-            speedmatch: { icon: "⚡", name: "Speed Match" },
             scramble: { icon: "🧩", name: "Sentence Builder" },
+            speedmatch: { icon: "⚡", name: "Speed Match" },
             wheel: { icon: "🎡", name: "Spin the Wheel" }
+        };
+
+        const ORDERED_GAME_KEYS = ["hangman", "memory", "scramble", "speedmatch", "wheel"];
+
+        let gameVisibility = {
+            hangman: true,
+            memory: true,
+            scramble: true,
+            speedmatch: true,
+            wheel: true
         };
 
         let allLessons = [];
@@ -844,6 +867,7 @@
         let hiddenDefaultIds = new Set();
         let activeLessonId = null;
         let currentUser = null;
+        let currentViewName = "home";
         let studentAnswers = {};
         let draftQuestions = [];
         let currentQuestionIndex = 0;
@@ -881,12 +905,16 @@
             teacherBtnLabel: document.getElementById("teacherBtnLabel"),
             logoutBtn: document.getElementById("logoutBtn"),
             homeView: document.getElementById("homeView"),
+            homeCardsGrid: document.getElementById("homeCardsGrid"),
             homeStatsLessonsBadge: document.getElementById("homeStatsLessonsBadge"),
+            homeStatsGamesBadge: document.getElementById("homeStatsGamesBadge"),
+            homeStatsGamesDesc: document.getElementById("homeStatsGamesDesc"),
             homeGoWatchBtn: document.getElementById("homeGoWatchBtn"),
             homeGoGamesBtn: document.getElementById("homeGoGamesBtn"),
             homeGoTeacherBtn: document.getElementById("homeGoTeacherBtn"),
             studentView: document.getElementById("studentView"),
             gamesView: document.getElementById("gamesView"),
+            studentGameTabsContainer: document.getElementById("studentGameTabsContainer"),
             gameStageContainer: document.getElementById("gameStageContainer"),
             lessonSelectorCard: document.getElementById("lessonSelectorCard"),
             compactActiveLevelBadge: document.getElementById("compactActiveLevelBadge"),
@@ -903,6 +931,8 @@
             teacherSubTabGamesBtn: document.getElementById("teacherSubTabGamesBtn"),
             teacherLessonsSubView: document.getElementById("teacherLessonsSubView"),
             teacherGamesSubView: document.getElementById("teacherGamesSubView"),
+            visibleGamesCountBadge: document.getElementById("visibleGamesCountBadge"),
+            gameVisibilitySwitchesGrid: document.getElementById("gameVisibilitySwitchesGrid"),
             manageWordPoolPanel: document.getElementById("manageWordPoolPanel"),
             manageWordListCard: document.getElementById("manageWordListCard"),
             manageWordPanelTitle: document.getElementById("manageWordPanelTitle"),
@@ -1025,6 +1055,127 @@
             return `${gameType}__${level}__${index}`;
         }
 
+        function getEnabledGameKeys() {
+            return ORDERED_GAME_KEYS.filter((key) => gameVisibility[key] !== false);
+        }
+
+        function applyGameVisibilityToUI() {
+            const enabledKeys = getEnabledGameKeys();
+            const hasAnyGame = enabledKeys.length > 0;
+
+            if (dom.navGamesBtn) {
+                dom.navGamesBtn.classList.toggle("hidden", !hasAnyGame);
+            }
+            if (dom.homeGoGamesBtn) {
+                dom.homeGoGamesBtn.classList.toggle("hidden", !hasAnyGame);
+            }
+            if (dom.homeCardsGrid) {
+                dom.homeCardsGrid.classList.toggle("sm:grid-cols-3", hasAnyGame);
+                dom.homeCardsGrid.classList.toggle("sm:grid-cols-2", !hasAnyGame);
+            }
+
+            if (dom.homeStatsGamesBadge) {
+                dom.homeStatsGamesBadge.textContent = `${enabledKeys.length} ${enabledKeys.length === 1 ? "Game" : "Games"}`;
+            }
+            if (dom.homeStatsGamesDesc) {
+                const enabledNames = enabledKeys.map((k) => GAME_LABELS[k]?.name).filter(Boolean);
+                dom.homeStatsGamesDesc.textContent = enabledNames.length > 0
+                    ? enabledNames.join(", ") + "."
+                    : "No active games available right now.";
+            }
+
+            document.querySelectorAll(".game-tab-btn").forEach((btn) => {
+                const tabKey = btn.getAttribute("data-game-tab");
+                const isVisible = tabKey && gameVisibility[tabKey] !== false;
+                btn.classList.toggle("hidden", !isVisible);
+            });
+
+            if (!hasAnyGame) {
+                if (speedMatchTimerInterval) {
+                    clearInterval(speedMatchTimerInterval);
+                    speedMatchTimerInterval = null;
+                }
+                if (currentViewName === "games") {
+                    switchView("home");
+                }
+                return;
+            }
+
+            if (!enabledKeys.includes(activeGameTab)) {
+                activeGameTab = enabledKeys[0];
+                if (currentViewName === "games") {
+                    switchGameTab(activeGameTab);
+                }
+            } else if (currentViewName === "games") {
+                document.querySelectorAll(".game-tab-btn").forEach((btn) => {
+                    const isSelected = btn.getAttribute("data-game-tab") === activeGameTab;
+                    btn.className = isSelected
+                        ? "game-tab-btn inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition"
+                        : "game-tab-btn inline-flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200 transition";
+                    if (gameVisibility[btn.getAttribute("data-game-tab")] === false) {
+                        btn.classList.add("hidden");
+                    }
+                });
+            }
+        }
+
+        function renderGameVisibilitySwitches() {
+            if (!dom.gameVisibilitySwitchesGrid) return;
+            const enabledCount = getEnabledGameKeys().length;
+            if (dom.visibleGamesCountBadge) {
+                dom.visibleGamesCountBadge.textContent = `${enabledCount} / ${ORDERED_GAME_KEYS.length} Active`;
+                dom.visibleGamesCountBadge.className = enabledCount > 0
+                    ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-200"
+                    : "rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 border border-rose-200";
+            }
+
+            dom.gameVisibilitySwitchesGrid.innerHTML = ORDERED_GAME_KEYS.map((key) => {
+                const meta = GAME_LABELS[key];
+                const isOn = gameVisibility[key] !== false;
+                return `
+                    <div class="flex items-center justify-between gap-2.5 rounded-xl border ${isOn ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50/80"} px-3 py-2.5 transition">
+                        <div class="min-w-0">
+                            <p class="text-xs font-extrabold text-slate-900 truncate">${meta.icon} ${meta.name}</p>
+                            <p class="text-[11px] font-semibold ${isOn ? "text-emerald-700" : "text-slate-400"}">${isOn ? "Visible to Students" : "Hidden"}</p>
+                        </div>
+                        <button type="button"
+                            role="switch"
+                            aria-checked="${isOn}"
+                            aria-label="Toggle ${meta.name}"
+                            data-toggle-game-vis="${key}"
+                            class="game-vis-toggle-btn relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isOn ? "bg-emerald-600" : "bg-slate-300"}">
+                            <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${isOn ? "translate-x-5" : "translate-x-0"}"></span>
+                        </button>
+                    </div>
+                `;
+            }).join("");
+
+            dom.gameVisibilitySwitchesGrid.querySelectorAll(".game-vis-toggle-btn").forEach((btn) => {
+                btn.addEventListener("click", async () => {
+                    if (!currentUser) {
+                        showToast("You must sign in as a teacher to change game visibility.", "error");
+                        return;
+                    }
+                    const key = btn.getAttribute("data-toggle-game-vis");
+                    if (!key) return;
+                    const nextVal = !(gameVisibility[key] !== false);
+                    const nextState = { ...gameVisibility, [key]: nextVal };
+                    gameVisibility = nextState;
+                    renderGameVisibilitySwitches();
+                    applyGameVisibilityToUI();
+                    try {
+                        await setDoc(gameVisibilityDocRef, {
+                            ...nextState,
+                            updatedAt: serverTimestamp()
+                        }, { merge: true });
+                        showToast(`${GAME_LABELS[key].name} is now ${nextVal ? "visible to students" : "hidden from students"}.`, "success");
+                    } catch (err) {
+                        showToast("Could not update game visibility: " + err.message, "error");
+                    }
+                });
+            });
+        }
+
         function extractYouTubeId(input) {
             if (!input) return null;
             const trimmed = input.trim();
@@ -1139,6 +1290,11 @@
         }
 
         function switchView(viewName) {
+            if (viewName === "games" && getEnabledGameKeys().length === 0) {
+                viewName = "home";
+            }
+            currentViewName = viewName;
+
             const activeTabClasses = ["bg-indigo-600", "text-white", "shadow-md", "shadow-indigo-500/25", "ring-2", "ring-indigo-600/20"];
             const inactiveTabClasses = ["bg-slate-100", "text-slate-600", "hover:bg-slate-200/80", "hover:text-slate-900"];
 
@@ -1168,8 +1324,11 @@
             if (viewName === "teacher") {
                 updateAuthUI();
             } else if (viewName === "games") {
-                syncGameSelectorsState();
-                renderActiveGame();
+                const enabledKeys = getEnabledGameKeys();
+                if (enabledKeys.length > 0 && !enabledKeys.includes(activeGameTab)) {
+                    activeGameTab = enabledKeys[0];
+                }
+                switchGameTab(activeGameTab);
             } else if (viewName === "home") {
                 renderHomeScreen();
             }
@@ -1191,6 +1350,7 @@
             if (dom.homeStatsLessonsBadge) {
                 dom.homeStatsLessonsBadge.textContent = `${published.length} Lessons`;
             }
+            applyGameVisibilityToUI();
         }
 
         function setQuestionViewMode(mode) {
@@ -1221,8 +1381,6 @@
                 lessonsUnsubscribe = null;
             }
 
-            // Fetch all lessons when signed in as an authenticated user, otherwise strictly query published lessons
-            // so the query matches Firestore security rules (`resource.data.status == "published"`).
             const q = currentUser
                 ? query(lessonsCol)
                 : query(lessonsCol, where("status", "==", "published"));
@@ -1293,6 +1451,19 @@
                 if (!dom.gamesView.classList.contains("hidden")) {
                     syncGameSelectorsState();
                 }
+            });
+
+            onSnapshot(gameVisibilityDocRef, (docSnap) => {
+                const data = docSnap.exists() ? docSnap.data() : {};
+                gameVisibility = {
+                    hangman: data.hangman !== false,
+                    memory: data.memory !== false,
+                    scramble: data.scramble !== false,
+                    speedmatch: data.speedmatch !== false,
+                    wheel: data.wheel !== false
+                };
+                renderGameVisibilitySwitches();
+                applyGameVisibilityToUI();
             });
         }
 
@@ -1563,16 +1734,25 @@
         }
 
         function switchGameTab(tabName) {
+            const enabledKeys = getEnabledGameKeys();
+            if (enabledKeys.length === 0) return;
+            if (!enabledKeys.includes(tabName)) {
+                tabName = enabledKeys[0];
+            }
+
             activeGameTab = tabName;
             if (speedMatchTimerInterval) {
                 clearInterval(speedMatchTimerInterval);
                 speedMatchTimerInterval = null;
             }
             document.querySelectorAll(".game-tab-btn").forEach((btn) => {
-                const isSelected = btn.getAttribute("data-game-tab") === tabName;
+                const key = btn.getAttribute("data-game-tab");
+                const isSelected = key === tabName;
+                const isHidden = gameVisibility[key] === false;
                 btn.className = isSelected
                     ? "game-tab-btn inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition"
                     : "game-tab-btn inline-flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200 transition";
+                if (isHidden) btn.classList.add("hidden");
             });
             syncGameSelectorsState();
             renderActiveGame();
@@ -2442,6 +2622,7 @@
                 if (draftQuestions.length === 0) {
                     resetLessonForm();
                 }
+                renderGameVisibilitySwitches();
                 renderCustomGameContentLists();
             } else {
                 dom.teacherLoginCard.classList.remove("hidden");
@@ -2463,6 +2644,7 @@
                 dom.teacherGamesSubView.classList.remove("hidden");
                 dom.teacherSubTabGamesBtn.className = "rounded-xl bg-indigo-600 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs transition";
                 dom.teacherSubTabLessonsBtn.className = "rounded-xl bg-slate-100 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-200 transition";
+                renderGameVisibilitySwitches();
                 switchManageGameTab(manageGameTab);
             }
         }
@@ -3657,6 +3839,8 @@
         });
 
         subscribeToCustomGameContent();
+        renderGameVisibilitySwitches();
+        applyGameVisibilityToUI();
         syncWheelTypeBuilder();
         switchView("home");
     </script>
