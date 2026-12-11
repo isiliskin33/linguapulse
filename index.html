@@ -1132,11 +1132,7 @@
         }
 
         function getManageableLessons() {
-            const isTeacher = Boolean(
-                currentUser &&
-                String(currentUser.email || "").toLowerCase() === "ogretmen@linguapulse.app"
-            );
-            if (!isTeacher) {
+            if (!currentUser) {
                 return getPublishedLessons();
             }
             return allLessons;
@@ -1225,14 +1221,9 @@
                 lessonsUnsubscribe = null;
             }
 
-            const isTeacher = Boolean(
-                currentUser &&
-                String(currentUser.email || "").toLowerCase() === "ogretmen@linguapulse.app"
-            );
-
-            // Fetch all lessons when signed in as the teacher, otherwise strictly query published lessons
+            // Fetch all lessons when signed in as an authenticated user, otherwise strictly query published lessons
             // so the query matches Firestore security rules (`resource.data.status == "published"`).
-            const q = isTeacher
+            const q = currentUser
                 ? query(lessonsCol)
                 : query(lessonsCol, where("status", "==", "published"));
 
@@ -2650,12 +2641,8 @@
         }
 
         function renderManageLessonsList() {
-            const isTeacher = Boolean(
-                currentUser &&
-                String(currentUser.email || "").toLowerCase() === "ogretmen@linguapulse.app"
-            );
-            if (!isTeacher) {
-                dom.manageLessonsList.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">Drafts and management records are restricted to the teacher account.</p>`;
+            if (!currentUser) {
+                dom.manageLessonsList.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">Drafts and management records are restricted to signed-in teacher accounts.</p>`;
                 return;
             }
 
